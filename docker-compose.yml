@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  n8n:
+    image: n8nio/n8n
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=change-me
+      - N8N_ENFORCE_SETTINGS_FILE_ENCRYPTION=true
+      - GENERIC_TIMEZONE=Europe/Warsaw
+      - NODE_FUNCTION_ALLOW_EXTERNAL=axios,lodash,dayjs
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - freight-network
+
+  postgres:
+    image: postgres:15-alpine
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=freight_saas
+      - POSTGRES_USER=freight
+      - POSTGRES_PASSWORD=change-me
+    volumes:
+      - freight_postgres_data:/var/lib/postgresql/data
+    networks:
+      - freight-network
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: always
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - freight-network
+
+volumes:
+  n8n_data:
+  freight_postgres_data:
+  ollama_data:
+
+networks:
+  freight-network:
+    driver: bridge

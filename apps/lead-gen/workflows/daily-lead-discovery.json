@@ -1,0 +1,215 @@
+{
+  "name": "Lead Gen: Find Freight Companies on Google Maps",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "interval": 24
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule (Daily)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "resource": "company",
+        "filters": {
+          "conditions": [
+            {
+              "field": "industry",
+              "operator": "includes",
+              "value": ["Logistics", "Transportation", "Freight", "Shipping", "Trucking"]
+            },
+            {
+              "field": "employeeCount",
+              "operator": "greaterThan",
+              "value": 10
+            },
+            {
+              "field": "employeeCount",
+              "operator": "lessThan",
+              "value": 500
+            }
+          ]
+        },
+        "limit": 50,
+        "options": {}
+      },
+      "id": "apollo-find-companies",
+      "name": "Apollo: Find Freight Companies",
+      "type": "n8n-nodes-base.apollo",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "credentials": {
+        "apolloApi": "apollo-credentials"
+      }
+    },
+    {
+      "parameters": {
+        "operation": "enrich",
+        "resource": "person",
+        "matchBy": "email",
+        "fields": {
+          "firstName": "{{$json.first_name}}",
+          "lastName": "{{$json.last_name}}",
+          "email": "{{$json.email}}",
+          "linkedinUrl": "{{$json.linkedin_url}}",
+          "title": "{{$json.title}}"
+        }
+      },
+      "id": "apollo-enrich-contacts",
+      "name": "Apollo: Enrich Contacts",
+      "type": "n8n-nodes-base.apollo",
+      "typeVersion": 1,
+      "position": [680, 300],
+      "credentials": {
+        "apolloApi": "apollo-credentials"
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.email}}",
+              "operation": "notEmpty"
+            }
+          ]
+        }
+      },
+      "id": "filter-contacts-with-email",
+      "name": "Filter: Has Email",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 1.1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "resource": "lead",
+        "fields": {
+          "companyName": "={{$json.name}}",
+          "companyDomain": "={{$json.domain}}",
+          "contactName": "={{$json.first_name}} {{$json.last_name}}",
+          "contactEmail": "={{$json.email}}",
+          "contactTitle": "={{$json.title}}",
+          "source": "APOLLO",
+          "status": "NEW",
+          "icpFit": "high"
+        }
+      },
+      "id": "create-lead-record",
+      "name": "Create Lead Record",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1120, 300],
+      "authentication": "genericCredentialType",
+      "genericAuthType": "bearer",
+      "url": "http://localhost:8000/api/v1/leads",
+      "method": "POST",
+      "jsonParameters": true,
+      "options": {}
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "resource": "googleSheet",
+        "range": "Leads!A:Z",
+        "valueInputOption": "USER_ENTERED",
+        "documentId": "{{$env.GOOGLE_SHEET_ID}}",
+        "values": [
+          {
+            "fields": {
+              "companyName": "={{$json.name}}",
+              "contactName": "={{$json.first_name}} {{$json.last_name}}",
+              "contactEmail": "={{$json.email}}",
+              "contactTitle": "={{$json.title}}",
+              "source": "APOLLO",
+              "status": "NEW",
+              "date": "={{$now}}"
+            }
+          }
+        ]
+      },
+      "id": "save-to-google-sheets",
+      "name": "Save to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.2,
+      "position": [1120, 450],
+      "credentials": {
+        "googleSheetsOAuth2Api": "google-sheets-credentials"
+      }
+    },
+    {
+      "parameters": {
+        "text": "Znalezione {{ $items.length }} nowych leadów z branży TSL.",
+        "channel": "#leads-notifications",
+        "username": "Lead Gen Bot",
+        "iconEmoji": ":truck:"
+      },
+      "id": "slack-notification",
+      "name": "Slack: Notify Team",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [1120, 600],
+      "credentials": {
+        "slackApi": "slack-credentials"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule (Daily)": {
+      "main": [[{
+        "node": "Apollo: Find Freight Companies",
+        "type": "main",
+        "index": 0
+      }]]
+    },
+    "Apollo: Find Freight Companies": {
+      "main": [[{
+        "node": "Apollo: Enrich Contacts",
+        "type": "main",
+        "index": 0
+      }]]
+    },
+    "Apollo: Enrich Contacts": {
+      "main": [[{
+        "node": "Filter: Has Email",
+        "type": "main",
+        "index": 0
+      }]]
+    },
+    "Filter: Has Email": {
+      "main": [[{
+        "node": "Create Lead Record",
+        "type": "main",
+        "index": 0
+      }, {
+        "node": "Save to Google Sheets",
+        "type": "main",
+        "index": 0
+      }, {
+        "node": "Slack: Notify Team",
+        "type": "main",
+        "index": 0
+      }]]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "meta": {
+    "instanceId": "freight-lead-gen"
+  }
+}

@@ -1,0 +1,1362 @@
+// Prisma 5+ Config
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum OrgType {
+  BROKER
+  CARRIER
+  SHIPPER
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  INVITED
+}
+
+enum LoadStatus {
+  POSTED
+  CARRIER_ASSIGNED
+  RATE_CONFIRMED
+  DISPATCHED
+  IN_TRANSIT
+  DELIVERED
+  POD_VERIFIED
+  INVOICED
+  CLOSED
+  CANCELLED
+}
+
+enum CarrierResponse {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum RateStatus {
+  CONFIRMED
+  SUPERSEDED
+}
+
+enum FlagStatus {
+  OPEN
+  RESOLVED
+  OVERRIDDEN
+}
+
+enum FlagSeverity {
+  BLOCKING
+  WARNING
+}
+
+enum AuthorityStatus {
+  ACTIVE
+  PENDING
+  INACTIVE
+  REVOKED
+}
+
+enum AuditOutcome {
+  ALLOWED
+  DENIED
+}
+
+enum AssignmentStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum DealStage {
+  NEW
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
+
+enum TaskType {
+  CALL
+  EMAIL
+  MEETING
+  FOLLOW_UP
+  DOCUMENT
+  QUOTE
+  OTHER
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  OVERDUE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ActivityType {
+  CALL
+  EMAIL
+  MEETING
+  NOTE
+  PROPOSAL_SENT
+  QUOTE_SENT
+  CONTRACT_SIGNED
+  ORDER_CREATED
+  CUSTOM
+}
+
+enum OrderSource {
+  MANUAL
+  EMAIL_PARSED
+  FREIGHT_EXCHANGE
+  CLIENT_PORTAL
+  AI_FOUND
+  RETURN_LOAD
+}
+
+enum LoadType {
+  FTL
+  LTL
+  PARTIAL
+  EXPRESS
+  DEDICATED
+}
+
+enum EquipmentType {
+  DRY_VAN
+  REEFER
+  FLATBED
+  STEP_DECK
+  DOUBLE_DROP
+  POWER_ONLY
+  CONTAINER
+  CURTAINSIDE
+  TANKER
+  SPECIALIZED
+}
+
+enum DocumentType {
+  CMR
+  INVOICE
+  CONTRACT
+  INSURANCE
+  LICENSE
+  POD
+  RATE_CON
+  OTHER
+}
+
+enum InvoiceType {
+  SALES
+  PURCHASE
+  CORRECTION
+  PROFORMA
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  PARTIAL
+  OVERDUE
+  CANCELLED
+}
+
+enum KsefStatus {
+  NOT_SENT
+  PENDING
+  ACCEPTED
+  REJECTED
+  ERROR
+}
+
+enum IntegrationType {
+  TRANS_EU
+  TIMOCOM
+  FREIGHT_EXCHANGE
+  EMAIL_IMAP
+  EMAIL_SMTP
+  ACCOUNTING_SOFTWARE
+  TELEMATICS
+  FUEL_CARD
+  TOLL_SYSTEM
+  KSEF
+  PADDLE
+  WEBHOOK
+}
+
+enum LeadSource {
+  APOLLO
+  LINKEDIN
+  GOOGLE_MAPS
+  WEBSITE_FORM
+  REFERRAL
+  FREIGHT_EXCHANGE
+  TRADE_SHOW
+  COLD_OUTREACH
+  INBOUND
+  MANUAL
+}
+
+enum LeadStatus {
+  NEW
+  ENRICHED
+  QUALIFIED
+  CONTACTED
+  RESPONDED
+  MEETING_BOOKED
+  PROPOSAL_SENT
+  NEGOTIATING
+  CONVERTED
+  LOST
+  UNSUBSCRIBED
+}
+
+enum NotificationType {
+  ORDER_ASSIGNED
+  ORDER_STATUS_CHANGED
+  COMPLIANCE_FLAG
+  CARRIER_EXPIRY
+  DRIVER_EXPIRY
+  VEHICLE_INSPECTION
+  INVOICE_DUE
+  INVOICE_PAID
+  TASK_DUE
+  TASK_OVERDUE
+  DEAL_STAGE_CHANGED
+  AI_INSIGHT
+  SYSTEM
+}
+
+enum AiOperation {
+  EMAIL_PARSE
+  LOAD_HUNT
+  CARRIER_MATCH
+  RATE_NEGOTIATE
+  ORDER_MONITOR
+  EXCEPTION_MANAGE
+  FINANCIAL_CONTROL
+  DEAL_SCORE
+  ROUTE_OPTIMIZE
+  DOCUMENT_EXTRACT
+}
+
+enum AutopilotStatus {
+  RUNNING
+  COMPLETED
+  STOPPED
+  ERROR
+}
+
+enum AutopilotMode {
+  FIXED_RATE
+  OPEN_BID
+  BOTH
+}
+
+// ============================================================================
+// ORGANIZATION & IDENTITY
+// ============================================================================
+
+model Organization {
+  id            String   @id @default(cuid())
+  type          OrgType
+  name          String
+  contactEmail  String
+  phone         String?
+  mcNumber      String?
+  dotNumber     String?
+  city          String?
+  state         String?
+  country       String   @default("PL")
+  vatNumber     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Settings (JSON for flexibility)
+  settings      Json?
+
+  // Subscription
+  subscription  Subscription?
+
+  // Relations
+  users         User[]
+  roles         Role[]
+  invites       Invite[]
+
+  loadsAsShipper Load[] @relation("ShipperLoads")
+  loadsAsBroker  Load[] @relation("BrokerLoads")
+  loadsAsCarrier Load[] @relation("CarrierLoads")
+
+  clients       Client[]
+  carriers      Carrier[]
+  vehicles      Vehicle[]
+  drivers       Driver[]
+  deals         Deal[]
+  contacts      Contact[]
+  documents     Document[]
+  invoices      Invoice[]
+  routes        Route[]
+  assignments   Assignment[]
+  aiUsage       AiUsage[]
+  integrations  Integration[]
+  webhookEvents WebhookEvent[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+
+  @@index([type])
+  @@index([contactEmail])
+}
+
+model Subscription {
+  id                    String   @id @default(cuid())
+  orgId                 String   @unique
+  org                   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  paddleSubscriptionId  String   @unique
+  paddlePriceId         String
+  status                String
+  currentPeriodStart    DateTime
+  currentPeriodEnd      DateTime
+  cancelAtPeriodEnd     Boolean  @default(false)
+  trialEnd              DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+// ============================================================================
+// USERS & RBAC (LoadFlow model)
+// ============================================================================
+
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  name          String
+  passwordHash  String
+  status        UserStatus @default(ACTIVE)
+  orgId         String
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  lastLoginAt   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  roles         UserRole[]
+  sessions      Session[]
+
+  createdLoads      Load[]              @relation("LoadCreator")
+  createdRates      RateConfirmation[]  @relation("RateCreator")
+  overriddenFlags   ComplianceFlag[]    @relation("FlagOverrider")
+  uploadedPods      ProofOfDelivery[]   @relation("PodUploader")
+  verifiedPods      ProofOfDelivery[]   @relation("PodVerifier")
+  editedCompliance  CarrierCompliance[] @relation("ComplianceEditor")
+
+  assignedTasks     Task[]              @relation("AssignedTasks")
+  createdTasks      Task[]              @relation("CreatedTasks")
+  assignedDeals     Deal[]              @relation("AssignedDeals")
+  createdDeals      Deal[]              @relation("CreatedDeals")
+  activities        Activity[]          @relation("ActivityUser")
+  sentInvites       Invite[]            @relation("InviteSender")
+
+  @@index([orgId])
+  @@index([email])
+}
+
+model Permission {
+  key          String   @id
+  label        String
+  description  String
+  category     String
+  forBroker    Boolean  @default(false)
+  forCarrier   Boolean  @default(false)
+  sortOrder    Int      @default(0)
+
+  roles        RolePermission[]
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  permissions RolePermission[]
+  users       UserRole[]
+  invites     InviteRole[]
+
+  @@unique([orgId, name])
+  @@index([orgId])
+}
+
+model RolePermission {
+  roleId        String
+  role          Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionKey String
+  permission    Permission @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+
+  @@id([roleId, permissionKey])
+  @@index([permissionKey])
+}
+
+model UserRole {
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId       String
+  role         Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assignedAt   DateTime @default(now())
+  assignedById String?
+  assignedBy   User?    @relation("RoleAssigner", fields: [assignedById], references: [id])
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  ip        String?
+  userAgent String?
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Invite {
+  id          String    @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  email       String
+  name        String
+  token       String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  invitedById String
+  invitedBy   User      @relation("InviteSender", fields: [invitedById], references: [id])
+
+  roles       InviteRole[]
+
+  @@index([orgId])
+  @@index([email])
+}
+
+model InviteRole {
+  inviteId String
+  invite   Invite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  roleId   String
+  role     Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([inviteId, roleId])
+}
+
+// ============================================================================
+// CARRIER COMPLIANCE (LoadFlow)
+// ============================================================================
+
+model CarrierCompliance {
+  id                  String   @id @default(cuid())
+  orgId               String   @unique
+  org                 Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  insuranceProvider     String
+  insurancePolicyNumber String
+  insuranceExpiry       DateTime
+  cargoInsuranceCents   Int
+  autoLiabilityCents    Int
+
+  mcNumber          String
+  dotNumber         String
+  authorityStatus   AuthorityStatus @default(ACTIVE)
+
+  approvedEquipment   Json // EquipmentType[]
+  approvedCommodities Json // String[]
+
+  notes         String?
+  updatedAt     DateTime @updatedAt
+  updatedById   String?
+  updatedBy     User?    @relation("ComplianceEditor", fields: [updatedById], references: [id])
+}
+
+// ============================================================================
+// LOADS & ORDERS (LoadFlow + LoadPilot + AI Freight Manager)
+// ============================================================================
+
+model Load {
+  id              String      @id @default(cuid())
+  reference       String      @unique
+
+  shipperOrgId    String
+  shipperOrg      Organization  @relation("ShipperLoads", fields: [shipperOrgId], references: [id])
+  brokerOrgId     String
+  brokerOrg       Organization  @relation("BrokerLoads", fields: [brokerOrgId], references: [id])
+  carrierOrgId    String?
+  carrierOrg      Organization? @relation("CarrierLoads", fields: [carrierOrgId], references: [id])
+
+  status              LoadStatus        @default(POSTED)
+  carrierResponse     CarrierResponse   @default(PENDING)
+
+  originCity          String
+  originState         String
+  originCountry       String @default("PL")
+  originLat           Float?
+  originLng           Float?
+  destCity            String
+  destState           String
+  destCountry         String @default("PL")
+  destLat             Float?
+  destLng             Float?
+
+  pickupAt            DateTime
+  deliverBy           DateTime
+
+  commodity           String
+  equipmentType       EquipmentType
+  weightLbs           Int
+  declaredValueCents  Int
+  offeredRateCents    Int
+
+  confirmedRateConfirmationId String?   @unique
+  confirmedRate         RateConfirmation? @relation("ConfirmedRate", fields: [confirmedRateConfirmationId], references: [id])
+
+  // AI Freight Manager extensions
+  orderNumber         String?       @unique
+  orderSource         OrderSource?  @default(MANUAL)
+  loadType            LoadType?     @default(FTL)
+  distanceKm          Float?
+  estimatedDurationHours Float?
+
+  // Margin calculator
+  clientRateCents     Int?
+  carrierRateCents    Int?
+  fuelCostCents       Int?
+  tollCostCents       Int?
+  emptyKmCostCents    Int?
+  marginAmountCents   Int?
+  marginPct           Float?
+
+  notes               String?
+  createdById         String
+  createdBy           User          @relation("LoadCreator", fields: [createdById], references: [id])
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  rateConfirmations   RateConfirmation[] @relation("LoadRates")
+  complianceFlags     ComplianceFlag[]
+  pods                ProofOfDelivery[]
+  auditLogs           AuditLog[]
+  assignments         Assignment[]
+
+  @@index([brokerOrgId, status])
+  @@index([carrierOrgId, status])
+  @@index([shipperOrgId, status])
+  @@index([orderNumber])
+  @@index([pickupAt])
+  @@index([createdAt])
+}
+
+model RateConfirmation {
+  id              String   @id @default(cuid())
+  loadId          String
+  load            Load     @relation("LoadRates", fields: [loadId], references: [id], onDelete: Cascade)
+  version         Int
+
+  baseRateCents   Int
+  accessorials    Json     // Accessorial[]
+  totalRateCents  Int
+
+  status          RateStatus @default(CONFIRMED)
+  carrierOrgId    String
+  notes           String?
+
+  createdById     String
+  createdBy       User     @relation("RateCreator", fields: [createdById], references: [id])
+  createdAt       DateTime @default(now())
+
+  confirmedFor    Load?    @relation("ConfirmedRate")
+
+  @@unique([loadId, version])
+  @@index([loadId])
+}
+
+model ProofOfDelivery {
+  id          String   @id @default(cuid())
+  loadId      String
+  load        Load     @relation(fields: [loadId], references: [id], onDelete: Cascade)
+  fileName    String
+  mimeType    String
+  sizeBytes   Int
+  data        Bytes
+
+  notes       String?
+  uploadedById String
+  uploadedBy  User     @relation("PodUploader", fields: [uploadedById], references: [id])
+  uploadedAt  DateTime @default(now())
+  verifiedById String?
+  verifiedBy  User?    @relation("PodVerifier", fields: [verifiedById], references: [id])
+  verifiedAt  DateTime?
+
+  @@index([loadId])
+}
+
+// ============================================================================
+// COMPLIANCE FLAGS (LoadFlow)
+// ============================================================================
+
+model ComplianceFlag {
+  id              String       @id @default(cuid())
+  loadId          String
+  load            Load         @relation(fields: [loadId], references: [id], onDelete: Cascade)
+  carrierOrgId    String
+  code            String
+  severity        FlagSeverity @default(BLOCKING)
+  message         String
+  status          FlagStatus   @default(OPEN)
+
+  raisedAt        DateTime     @default(now())
+  resolvedAt      DateTime?
+  overriddenById  String?
+  overriddenBy    User?        @relation("FlagOverrider", fields: [overriddenById], references: [id])
+  overrideReason  String?
+  overriddenAt    DateTime?
+
+  @@index([loadId, status])
+  @@index([carrierOrgId])
+}
+
+// ============================================================================
+// FLEET & ASSIGNMENTS (LoadPilot + AI Freight Manager)
+// ============================================================================
+
+model Vehicle {
+  id              String        @id @default(cuid())
+  orgId           String
+  org             Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  regNumber       String
+  vin             String?
+  brand           String
+  model           String
+  year            Int
+  equipmentType   EquipmentType
+  maxWeightKg     Int
+  maxVolumeM3     Float?
+  lengthCm        Int?
+  widthCm         Int?
+  heightCm        Int?
+  isOwned         Boolean       @default(true)
+  isActive        Boolean       @default(true)
+  currentLat      Float?
+  currentLng      Float?
+  lastLocationUpdate DateTime?
+  nextInspectionAt DateTime?
+  insuranceExpiry DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  assignments     Assignment[]
+
+  @@unique([orgId, regNumber])
+  @@index([orgId, isActive])
+}
+
+model Driver {
+  id              String   @id @default(cuid())
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  firstName       String
+  lastName        String
+  email           String?
+  phone           String?
+  licenseNumber   String
+  licenseExpiry   DateTime
+  licenseCategories String[] // Stored as JSON
+  adrCertificates String[]   // Stored as JSON
+  medicalExpiry   DateTime
+  isAvailable     Boolean    @default(true)
+  currentLat      Float?
+  currentLng      Float?
+  lastLocationUpdate DateTime?
+  hireDate        DateTime
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  assignments     Assignment[]
+
+  @@unique([orgId, licenseNumber])
+  @@index([orgId, isAvailable])
+}
+
+model Assignment {
+  id          String            @id @default(cuid())
+  orgId       String
+  org         Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  vehicleId   String
+  vehicle     Vehicle           @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  driverId    String?
+  driver      Driver?           @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  orderId     String?
+  order       Load?             @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  startDate   DateTime
+  endDate     DateTime?
+  status      AssignmentStatus  @default(PLANNED)
+  notes       String?
+  createdById String
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  // LoadPilot fields
+  busyFrom        DateTime?
+  busyUntil       DateTime?
+  occupiedFrom    DateTime?
+  occupiedUntil   DateTime?
+  confirmedAt     DateTime?
+  completedAt     DateTime?
+  cancelledAt     DateTime?
+
+  @@index([orgId, startDate])
+  @@index([vehicleId, startDate, endDate])
+  @@index([driverId, startDate, endDate])
+  @@index([orderId])
+  @@index([status])
+}
+
+// ============================================================================
+// CRM (AI Freight Manager)
+// ============================================================================
+
+model Client {
+  id              String   @id @default(cuid())
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name            String
+  legalName       String?
+  nip             String?
+  vatNumber       String?
+  krs             String?
+  address         String
+  city            String
+  postalCode      String
+  country         String   @default("PL")
+  contactEmail    String
+  contactPhone    String?
+  website         String?
+  paymentTermsDays Int     @default(30)
+  currency        String   @default("PLN")
+  creditLimitCents Int?
+  isActive        Boolean  @default(true)
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  contacts        Contact[]
+  deals           Deal[]
+  orders          Load[]   @relation("ClientOrders")
+
+  @@index([orgId, isActive])
+  @@index([orgId, nip])
+  @@index([orgId, name])
+}
+
+model Carrier {
+  id              String   @id @default(cuid())
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name            String
+  legalName       String?
+  nip             String?
+  mcNumber        String?
+  dotNumber       String?
+  address         String
+  city            String
+  postalCode      String
+  country         String   @default("PL")
+  contactEmail    String
+  contactPhone    String?
+  paymentTermsDays Int     @default(30)
+  currency        String   @default("PLN")
+  isActive        Boolean  @default(true)
+  isPreferred     Boolean  @default(false)
+  rating          Float?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  contacts        Contact[]
+  vehicles        Vehicle[]
+  drivers         Driver[]
+  compliance      CarrierCompliance?
+  orders          Load[]   @relation("CarrierOrders")
+
+  @@index([orgId, isActive])
+  @@index([orgId, mcNumber])
+  @@index([orgId, name])
+}
+
+model Contact {
+  id              String   @id @default(cuid())
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  clientId        String?
+  client          Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  carrierId       String?
+  carrier         Carrier? @relation(fields: [carrierId], references: [id], onDelete: Cascade)
+  firstName       String
+  lastName        String
+  email           String?
+  phone           String?
+  mobile          String?
+  position        String?
+  department      String?
+  isPrimary       Boolean  @default(false)
+  isDecisionMaker Boolean  @default(false)
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  activities      Activity[]
+
+  @@index([orgId])
+  @@index([clientId])
+  @@index([carrierId])
+  @@index([email])
+}
+
+model Deal {
+  id                  String      @id @default(cuid())
+  orgId               String
+  org                 Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  clientId            String
+  client              Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  contactId           String?
+  contact             Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  title               String
+  description         String?
+  stage               DealStage   @default(NEW)
+  probability         Int         @default(10)
+  valueCents          Int
+  currency            String      @default("PLN")
+  expectedCloseDate   DateTime?
+  actualCloseDate     DateTime?
+  lostReason          String?
+  source              String?
+  assignedToId        String?
+  assignedTo          User?       @relation("AssignedDeals", fields: [assignedToId], references: [id])
+  createdById         String
+  createdBy           User        @relation("CreatedDeals", fields: [createdById], references: [id])
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  convertedToOrderId  String?     @unique
+  convertedAt         DateTime?
+
+  activities          Activity[]
+  tasks               Task[]
+
+  @@index([orgId, stage])
+  @@index([orgId, clientId])
+  @@index([assignedToId])
+  @@index([expectedCloseDate])
+}
+
+model Activity {
+  id          String       @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  type        ActivityType
+  subject     String
+  description String?
+  occurredAt  DateTime
+  durationMinutes Int?
+
+  clientId    String?
+  client      Client?      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  carrierId   String?
+  carrier     Carrier?     @relation(fields: [carrierId], references: [id], onDelete: Cascade)
+  contactId   String?
+  contact     Contact?     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  dealId      String?
+  deal        Deal?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  orderId     String?
+  order       Load?        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  taskId      String?
+  task        Task?        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  userId      String
+  user        User         @relation("ActivityUser", fields: [userId], references: [id])
+  createdAt   DateTime     @default(now())
+
+  @@index([orgId, occurredAt])
+  @@index([dealId])
+  @@index([orderId])
+  @@index([clientId])
+  @@index([carrierId])
+  @@index([contactId])
+  @@index([userId])
+}
+
+model Task {
+  id              String      @id @default(cuid())
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  type            TaskType
+  title           String
+  description     String?
+  status          TaskStatus  @default(PENDING)
+  priority        TaskPriority @default(MEDIUM)
+  dueDate         DateTime?
+  completedAt     DateTime?
+
+  clientId        String?
+  client          Client?     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  carrierId       String?
+  carrier         Carrier?    @relation(fields: [carrierId], references: [id], onDelete: Cascade)
+  contactId       String?
+  contact         Contact?    @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  dealId          String?
+  deal            Deal?       @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  orderId         String?
+  order           Load?       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  assignedToId    String?
+  assignedTo      User?       @relation("AssignedTasks", fields: [assignedToId], references: [id])
+  createdById     String
+  createdBy       User        @relation("CreatedTasks", fields: [createdById], references: [id])
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([orgId, status])
+  @@index([orgId, dueDate])
+  @@index([assignedToId, status])
+  @@index([dealId])
+  @@index([orderId])
+}
+
+// ============================================================================
+// FINANCE & DOCUMENTS (AI Freight Manager + warp-tools)
+// ============================================================================
+
+model Document {
+  id          String         @id @default(cuid())
+  orgId       String
+  org         Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  type        DocumentType
+  name        String
+  fileName    String
+  mimeType    String
+  sizeBytes   Int
+  data        Bytes
+
+  clientId    String?
+  client      Client?        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  carrierId   String?
+  carrier     Carrier?       @relation(fields: [carrierId], references: [id], onDelete: Cascade)
+  orderId     String?
+  order       Load?          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dealId      String?
+  deal        Deal?          @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  uploadedById String
+  createdAt   DateTime       @default(now())
+
+  @@index([orgId, type])
+  @@index([orderId])
+  @@index([dealId])
+}
+
+model Invoice {
+  id              String       @id @default(cuid())
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  number          String
+  type            InvoiceType
+  status          InvoiceStatus @default(DRAFT)
+
+  clientId        String?
+  client          Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  carrierId       String?
+  carrier         Carrier?     @relation(fields: [carrierId], references: [id], onDelete: SetNull)
+  orderId         String?
+  order           Load?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  currency        String       @default("PLN")
+  netAmountCents  Int
+  vatAmountCents  Int
+  grossAmountCents Int
+  vatRate         Float
+
+  issueDate       DateTime
+  dueDate         DateTime
+  paidDate        DateTime?
+
+  ksefReference   String?
+  ksefStatus      KsefStatus   @default(NOT_SENT)
+  pdfData         Bytes?
+
+  sentAt          DateTime?
+  createdById     String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([orgId, number])
+  @@index([orgId, status])
+  @@index([orgId, dueDate])
+  @@index([clientId])
+  @@index([carrierId])
+  @@index([orderId])
+}
+
+// ============================================================================
+// ROUTING (AI Freight Manager + OSRM)
+// ============================================================================
+
+model Route {
+  id              String   @id @default(cuid())
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orderId         String?
+  order           Load?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  name            String
+  points          Json     // RoutePoint[]
+  geometry        Json     // GeoJSON.LineString
+  distanceKm      Float
+  durationHours   Float
+  tollCostCents   Int?
+  fuelCostCents   Int?
+  totalCostCents  Int?
+  isOptimized     Boolean  @default(false)
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([orgId])
+  @@index([orderId])
+}
+
+// ============================================================================
+// AI & ANALYTICS (LoadPilot + AI Freight Manager)
+// ============================================================================
+
+model AiUsage {
+  id            String      @id @default(cuid())
+  orgId         String
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId        String?
+  model         String
+  provider      String
+  operation     String
+  inputTokens   Int
+  outputTokens  Int
+  costCents     Int
+  latencyMs     Int
+  success       Boolean
+  error         String?
+  metadata      Json?
+  createdAt     DateTime    @default(now())
+
+  @@index([orgId, createdAt])
+  @@index([orgId, operation])
+  @@index([provider])
+}
+
+model Evaluation {
+  id                  String   @id @default(cuid())
+  shipmentId          String   // Load ID from external board
+  candidateUnitId     String   // Vehicle ID
+  payout              Int
+  loadedCost          Int
+  deadheadMiles       Float
+  deadheadCost        Int
+  totalCost           Int
+  profitUsd           Int
+  marginPct           Float
+  suggestedBid        Int
+  costSource          String
+  pricingPassed       Boolean
+  capacityPassed      Boolean
+  schedulePassed      Boolean
+  weightPassed        Boolean
+  locationPassed      Boolean
+  offerOpenUnexpired  Boolean
+  eligible            Boolean
+  rejectionReasons    Json     // String[]
+  policySnapshot      Json
+  evaluatedAtSim      DateTime
+  evaluatedAtWall     DateTime
+
+  @@index([shipmentId])
+  @@index([candidateUnitId])
+  @@index([evaluatedAtWall])
+}
+
+model AutopilotRun {
+  id                  String        @id @default(cuid())
+  status              AutopilotStatus
+  mode                AutopilotMode
+  settings            Json          // AutopilotSettings
+  startedAtSim        DateTime
+  deadlineAtSim       DateTime
+  stoppedAtSim        DateTime?
+  lastAttemptAtSim    DateTime?
+  lastClockSyncedAtWall DateTime?
+  startedAtWall       DateTime
+  deadlineAtWall      DateTime
+  stoppedAtWall       DateTime?
+  stopReason          String?
+  lastAttemptAtWall   DateTime?
+  ordersReserved      Int
+  estimatedLossCents  Int
+  pendingEstimatedLossCents Int
+  consecutiveErrors   Int
+
+  @@index([status])
+  @@index([startedAtWall])
+}
+
+// ============================================================================
+// INTEGRATIONS & WEBHOOKS
+// ============================================================================
+
+model Integration {
+  id        String         @id @default(cuid())
+  orgId     String
+  org       Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  type      IntegrationType
+  name      String
+  config    Json           // Encrypted sensitive fields
+  isActive  Boolean        @default(true)
+  lastSyncAt DateTime?
+  lastError String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([orgId, type])
+  @@index([orgId, isActive])
+}
+
+model WebhookEvent {
+  id            String   @id @default(cuid())
+  orgId         String
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  integrationId String?
+  integration   Integration? @relation(fields: [integrationId], references: [id], onDelete: SetNull)
+  type          String
+  payload       Json
+  headers       Json
+  processed     Boolean  @default(false)
+  processedAt   DateTime?
+  error         String?
+  retryCount    Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  @@index([orgId, processed])
+  @@index([integrationId])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// LEAD GEN (Path C)
+// ============================================================================
+
+model Lead {
+  id              String      @id @default(cuid())
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  source          LeadSource
+  externalId      String?
+
+  companyName     String
+  companyDomain   String?
+  companyLinkedIn String?
+  industry        String?
+  employeeCount   Int?
+  revenueRange    String?
+  location        String?
+  country         String?
+
+  contactName     String?
+  contactTitle    String?
+  contactEmail    String?
+  contactPhone    String?
+  contactLinkedIn String?
+
+  status          LeadStatus  @default(NEW)
+  score           Int?
+  icpFit          String?     // high, medium, low
+  intentSignals   String[]    // JSON array
+  technographics  String[]    // JSON array
+
+  apolloData      Json?
+  linkedInData    Json?
+  websiteData     Json?
+
+  assignedToId    String?
+  assignedTo      User?       @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  dealId          String?
+  deal            Deal?       @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  lastContactAt   DateTime?
+  nextFollowUpAt  DateTime?
+  notes           String?
+
+  outreachEvents  OutreachEvent[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([orgId, status])
+  @@index([orgId, source])
+  @@index([contactEmail])
+  @@index([companyDomain])
+  @@index([assignedToId])
+}
+
+model OutreachCampaign {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  status      String   @default("draft") // draft, active, paused, completed
+  channel     String   // email, linkedin, phone, multi
+  targetListId String?
+  stats       Json     // CampaignStats
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  steps       OutreachStep[]
+  events      OutreachEvent[]
+}
+
+model OutreachStep {
+  id            String   @id @default(cuid())
+  campaignId    String
+  campaign      OutreachCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  order         Int
+  channel       String   // email, linkedin, phone
+  templateId    String?
+  delayDays     Int      @default(0)
+  conditions    Json?
+}
+
+model OutreachEvent {
+  id              String   @id @default(cuid())
+  campaignId      String
+  campaign        OutreachCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leadId          String
+  lead            Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  stepId          String
+  channel         String
+  status          String   // sent, delivered, opened, clicked, replied, bounced, failed
+  subject         String?
+  body            String?
+  externalId      String?  // Message ID from provider
+  error           String?
+  sentAt          DateTime?
+  deliveredAt     DateTime?
+  openedAt        DateTime?
+  clickedAt       DateTime?
+  repliedAt       DateTime?
+  createdAt       DateTime @default(now())
+
+  @@index([campaignId, leadId])
+  @@index([leadId, createdAt])
+  @@index([status])
+}
+
+model EmailTemplate {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name        String
+  subject     String
+  bodyHtml    String
+  bodyText    String
+  variables   String[] // JSON array
+  category    String   // cold, follow_up, proposal, meeting_request, breakup
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([orgId, category])
+}
+
+// ============================================================================
+// NOTIFICATIONS
+// ============================================================================
+
+model Notification {
+  id        String           @id @default(cuid())
+  orgId     String
+  org       Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String
+  data      Json?
+  read      Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([orgId, userId, read])
+  @@index([orgId, createdAt])
+}
+
+// ============================================================================
+// AUDIT (LoadFlow)
+// ============================================================================
+
+model AuditLog {
+  id            String       @id @default(cuid())
+  ts            DateTime     @default(now())
+
+  actorUserId   String?
+  actorUser     User?        @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorEmail    String?
+  actorName     String?
+  actorOrgId    String?
+  actorOrg      Organization? @relation(fields: [actorOrgId], references: [id], onDelete: SetNull)
+
+  action        String
+  entityType    String
+  entityId      String?
+  loadId        String?
+  load          Load?        @relation(fields: [loadId], references: [id], onDelete: Cascade)
+
+  outcome       AuditOutcome @default(ALLOWED)
+  permission    String?
+  fromStatus    String?
+  toStatus      String?
+  summary       String
+  detail        Json?
+  ip            String?
+  method        String?
+  path          String?
+
+  @@index([loadId, ts])
+  @@index([actorOrgId, ts])
+  @@index([outcome, ts])
+  @@index([ts])
+}

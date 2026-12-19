@@ -1,0 +1,30 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "pipeline": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "build/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "outputs": []
+    },
+    "db:generate": {
+      "outputs": ["prisma/generated/**", "src/generated/prisma/**"]
+    },
+    "db:push": {
+      "dependsOn": ["db:generate"]
+    },
+    "db:studio": {
+      "cache": false
+    },
+    "test": {
+      "outputs": ["coverage/**"],
+      "dependsOn": ["^build"]
+    }
+  },
+  "globalEnv": ["DATABASE_URL", "JWT_SECRET", "PADDLE_VENDOR_ID", "PADDLE_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY", "OLLAMA_BASE_URL"]
+}

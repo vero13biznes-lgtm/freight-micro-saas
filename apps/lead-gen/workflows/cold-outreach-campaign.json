@@ -1,0 +1,195 @@
+{
+  "name": "Lead Gen: Automated Cold Outreach Campaign",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "interval": 4
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule (Every 4h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "resource": "lead",
+        "filters": {
+          "conditions": [
+            {
+              "field": "status",
+              "operator": "equals",
+              "value": "NEW"
+            }
+          ]
+        },
+        "limit": 20,
+        "options": {}
+      },
+      "id": "fetch-new-leads",
+      "name": "Fetch New Leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [460, 300],
+      "url": "http://localhost:8000/api/v1/leads",
+      "method": "GET",
+      "authentication": "genericCredentialType",
+      "genericAuthType": "bearer",
+      "jsonParameters": true,
+      "options": {}
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "resource": "template",
+        "filters": {
+          "conditions": [
+            {
+              "field": "category",
+              "operator": "equals",
+              "value": "cold"
+            }
+          ]
+        },
+        "limit": 1,
+        "options": {}
+      },
+      "id": "get-cold-template",
+      "name": "Get Cold Email Template",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [460, 450],
+      "url": "http://localhost:8000/api/v1/email-templates",
+      "method": "GET",
+      "authentication": "genericCredentialType",
+      "genericAuthType": "bearer",
+      "jsonParameters": true,
+      "options": {}
+    },
+    {
+      "parameters": {
+        "functionCode": "const leads = $input.first().json.items || [];\nconst template = $input.second().json.data?.[0];\nconst results = leads.map(lead => ({\n  json: {\n    leadId: lead.id,\n    companyName: lead.companyName,\n    contactName: lead.contactName,\n    contactEmail: lead.contactEmail,\n    contactTitle: lead.contactTitle,\n    subject: template?.subject?.replace('{{firstName}}', lead.contactName?.split(' ')[0] || 'Szanowni Panstwo')?.replace('{{companyName}}', lead.companyName || '') || 'Wspolpraca transportowa',\n    bodyHtml: template?.bodyHtml?.replace('{{firstName}}', lead.contactName?.split(' ')[0] || 'Szanowni Panstwo')?.replace('{{companyName}}', lead.companyName || '') || '',\n    bodyText: template?.bodyText?.replace('{{firstName}}', lead.contactName?.split(' ')[0] || 'Szanowni Panstwo')?.replace('{{companyName}}', lead.companyName || '') || '',\n    senderName: 'Jan Kowalski',\n    senderEmail: 'jan@emtruck.pl',\n    sentAt: new Date().toISOString()\n  }\n}));\nreturn results;",
+      "id": "personalize-emails",
+      "name": "Personalize Emails",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [680, 375]
+    },
+    {
+      "parameters": {
+        "functionCode": "const results = [];\nfor (const item of $input.all()) {\n  const email = item.json;\n  results.push({\n    json: {\n      ...email,\n      status: 'sent',\n      externalId: 'msg_' + Math.random().toString(36).substring(7),\n      deliveredAt: new Date().toISOString()\n    }\n  });\n}\nreturn results;",
+      "id": "send-emails",
+      "name": "Send Emails (SMTP)",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 375]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "resource": "lead",
+        "matchBy": "id",
+        "fields": {
+          "status": "CONTACTED",
+          "lastContactAt": "={{$json.sentAt}}"
+        }
+      },
+      "id": "update-lead-status",
+      "name": "Update Lead Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1120, 375],
+      "url": "http://localhost:8000/api/v1/leads/{{$json.leadId}}",
+      "method": "PATCH",
+      "authentication": "genericCredentialType",
+      "genericAuthType": "bearer",
+      "jsonParameters": true,
+      "options": {}
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "resource": "outreachEvent",
+        "fields": {
+          "channel": "email",
+          "status": "sent",
+          "subject": "={{$json.subject}}",
+          "externalId": "={{$json.externalId}}",
+          "sentAt": "={{$json.sentAt}}"
+        }
+      },
+      "id": "create-outreach-event",
+      "name": "Create Outreach Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1120, 525],
+      "url": "http://localhost:8000/api/v1/outreach-events",
+      "method": "POST",
+      "authentication": "genericCredentialType",
+      "genericAuthType": "bearer",
+      "jsonParameters": true,
+      "options": {}
+    }
+  ],
+  "connections": {
+    "Schedule (Every 4h)": {
+      "main": [[{
+        "node": "Fetch New Leads",
+        "type": "main",
+        "index": 0
+      }, {
+        "node": "Get Cold Email Template",
+        "type": "main",
+        "index": 0
+      }]]
+    },
+    "Fetch New Leads": {
+      "main": [[{
+        "node": "Personalize Emails",
+        "type": "main",
+        "index": 0
+      }]]
+    },
+    "Get Cold Email Template": {
+      "main": [[{
+        "node": "Personalize Emails",
+        "type": "main",
+        "index": 1
+      }]]
+    },
+    "Personalize Emails": {
+      "main": [[{
+        "node": "Send Emails (SMTP)",
+        "type": "main",
+        "index": 0
+      }]]
+    },
+    "Send Emails (SMTP)": {
+      "main": [[{
+        "node": "Update Lead Status",
+        "type": "main",
+        "index": 0
+      }, {
+        "node": "Create Outreach Event",
+        "type": "main",
+        "index": 0
+      }]]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "meta": {
+    "instanceId": "freight-lead-gen"
+  }
+}

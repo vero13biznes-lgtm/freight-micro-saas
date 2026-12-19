@@ -1,0 +1,1 @@
+export { Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption } from '@freight-micro-saas/ui-components'

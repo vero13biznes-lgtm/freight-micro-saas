@@ -1,0 +1,1 @@
+export { Label } from '@freight-micro-saas/ui-components'

@@ -287,6 +287,34 @@ async def get_campaigns():
 async def get_email_templates():
     return {"data": []}
 
+# ============================================================================
+# SUBSCRIPTION & BILLING (Paddle)
+# ============================================================================
+
+from pydantic import BaseModel
+
+class CheckoutRequest(BaseModel):
+    price_id: str
+
+@app.get("/api/v1/subscription")
+async def get_subscription():
+    return {"data": {"status": "active", "plan": "Starter", "price_cents": 29900, "currency": "PLN"}}
+
+@app.post("/api/v1/subscription/checkout")
+async def create_checkout(data: CheckoutRequest):
+    # Paddle checkout integration
+    checkout_url = f"https://checkout.paddle.com/{data.price_id}"
+    return {"data": {"url": checkout_url}}
+
+@app.post("/api/v1/subscription/billing-portal")
+async def billing_portal():
+    return {"data": {"url": "https://billing.paddle.com/portal"}}
+
+@app.post("/api/v1/paddle/webhook")
+async def paddle_webhook(payload: dict):
+    # Sync subscription status from Paddle webhook
+    return {"data": {"received": True}}
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)

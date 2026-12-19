@@ -1,0 +1,1 @@
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@freight-micro-saas/ui-components'

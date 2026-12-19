@@ -1,0 +1,1 @@
+export { Separator } from '@freight-micro-saas/ui-components'

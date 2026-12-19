@@ -63,4 +63,4 @@ yarn-error.log*
 # Misc
 *.pem
 coverage/
-.nyc_output/
+.nyc_output/.gitmodules
